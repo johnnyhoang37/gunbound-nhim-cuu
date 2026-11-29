@@ -96,6 +96,9 @@
     #gbMapDock:has(#gbMapBox[hidden]){width:auto}
     #gbMapDock:has(#gbMapBox[hidden]) #zoomSlider{display:none}
     #gbTopBar > div,#gbInfoRow > div{min-width:0}
+    #btnFullscreen{flex-shrink:0;touch-action:manipulation}
+    @media(max-width:850px) and (orientation:portrait){#gbTopBar #btnFullscreen{padding:3px 4px} #gbTopBar #hudLedBanner{max-width:21vw} #gbTopBar #btnSkipTurn{padding:3px 4px} #gbTopBar #weatherDescBadge{display:none}}
+    @media(orientation:landscape) and (max-height:550px){#gbTopBar #btnFullscreen{padding:2px 4px}}
     #gbActiveName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:22ch}
     @media (max-width:850px) and (orientation:portrait){
       #gbTopBar{height:42px;padding:2px 4px;gap:4px}
@@ -306,6 +309,9 @@
         <button id="btnSkipTurn" class="gb-btn-metal px-2.5 py-1 rounded-lg text-xs font-black text-slate-950 flex flex-col items-center leading-tight" title="Bỏ lượt (Phím F8)">
           <span>➡️</span>
           <span class="text-[10px]">F8</span>
+        </button>
+        <button id="btnFullscreen" class="gb-btn-metal px-2.5 py-1 rounded-lg text-xs font-black text-slate-950 flex flex-col items-center leading-tight" title="Toàn màn hình (F11)" aria-label="Toàn màn hình" aria-pressed="false">
+          <span id="fullscreenIcon">⛶</span><span class="text-[10px]">F11</span>
         </button>
       </div>
     </div>
@@ -1310,6 +1316,61 @@
     // =========================================================================
     // 5. INITIALIZE MATCH FROM LOBBY
     // =========================================================================
+    // Fullscreen is device-local; browsers require a trusted user gesture.
+    let gbFullscreenPending = false;
+    let gbFullscreenSession = false;
+    let gbFullscreenRequest = false;
+    let gbFullscreenEpoch = 0;
+    function gbFullscreenElement(){return document.fullscreenElement || document.webkitFullscreenElement;}
+    function gbBattleVisible(){return !document.getElementById('battleScreen').classList.contains('hidden');}
+    function gbSyncFullscreen(){
+      const on=!!gbFullscreenElement(), b=document.getElementById('btnFullscreen');
+      b.setAttribute('aria-pressed',String(on));
+      b.title=on?'Thoát toàn màn hình (F11)':'Toàn màn hình (F11)';
+      document.getElementById('fullscreenIcon').textContent=on?'▣':'⛶';
+      if(on)gbFullscreenPending=false;
+      if(gbBattleVisible())requestAnimationFrame(resizeCanvas);
+    }
+    async function gbRequestFullscreen(){
+      if(gbFullscreenElement()||gbFullscreenRequest||!gbBattleVisible())return;
+      const el=document.documentElement, fn=el.requestFullscreen||el.webkitRequestFullscreen;
+      if(!fn){gbFullscreenPending=false;return;}
+      const epoch=gbFullscreenEpoch;
+      gbFullscreenRequest=true;
+      try{await fn.call(el);if(epoch!==gbFullscreenEpoch||!gbBattleVisible()){await gbExitFullscreen();return;}gbFullscreenPending=false;}
+      catch(e){if(epoch===gbFullscreenEpoch&&gbBattleVisible())gbFullscreenPending=true;}
+      finally{gbFullscreenRequest=false;gbSyncFullscreen();}
+    }
+    async function gbExitFullscreen(){
+      gbFullscreenPending=false;gbFullscreenSession=false;gbFullscreenEpoch++;
+      const fn=document.exitFullscreen||document.webkitExitFullscreen;
+      if(gbFullscreenElement()&&fn){try{await fn.call(document);}catch(e){}}
+      gbSyncFullscreen();
+    }
+    function gbEnterBattleFullscreen(){
+      if(gbFullscreenSession)return;
+      gbFullscreenSession=true;gbFullscreenPending=true;
+      gbRequestFullscreen();
+    }
+    function gbToggleFullscreen(){
+      if(gbFullscreenElement()){
+        gbFullscreenPending=false;gbFullscreenEpoch++;
+        const fn=document.exitFullscreen||document.webkitExitFullscreen;
+        if(fn)Promise.resolve().then(()=>fn.call(document)).catch(()=>{});
+      }else{gbFullscreenPending=true;gbRequestFullscreen();}
+    }
+    document.addEventListener('fullscreenchange',gbSyncFullscreen);
+    document.addEventListener('webkitfullscreenchange',gbSyncFullscreen);
+    // Guests enter via network events, which cannot grant browser activation.
+    // Retry on their first trusted interaction without consuming game controls.
+    function gbFullscreenGesture(e){
+      if(!e.isTrusted||!gbFullscreenPending||!gbBattleVisible()||e.target.closest?.('#btnFullscreen,#btnBackToLobby,#btnVictoryLobby')||['Escape','F11'].includes(e.code))return;
+      gbRequestFullscreen();
+    }
+    for(const event of ['pointerup','touchend','click','keydown'])window.addEventListener(event,gbFullscreenGesture,true);
+    window.addEventListener('keydown',e=>{
+      if(e.code==='F11'&&gbBattleVisible()&&(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)gbToggleFullscreen();}
+    },true);
     function startMatch() {
       const activeA = lobbySlots.filter(s => s.team === 'A' && s.control !== 'off');
       const activeB = lobbySlots.filter(s => s.team === 'B' && s.control !== 'off');
@@ -1403,6 +1464,7 @@
       document.getElementById('lobbyScreen').classList.add('hidden');
       document.getElementById('victoryModal').classList.add('hidden');
       document.getElementById('battleScreen').classList.remove('hidden');
+      gbEnterBattleFullscreen();
 
       resizeCanvas();
       camera.zoom = 1.0;
@@ -3255,7 +3317,7 @@
         ctx.restore();
       }
 
-      const hpPct = Math.max(0, p.hp / p.maxHp);
+      const hpPct = Math.max(0, Math.min(1, p.hp / p.maxHp));
       const plateY = 6;
 
       ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
@@ -3267,12 +3329,16 @@
       ctx.stroke();
 
       ctx.fillStyle = '#1e293b';
-      ctx.fillRect(-42, plateY + 4, 84, 8);
+      ctx.fillRect(-42, plateY + 4, 52, 8);
       ctx.fillStyle = hpPct > 0.4 ? '#22c55e' : (hpPct > 0.2 ? '#f59e0b' : '#ef4444');
-      ctx.fillRect(-42, plateY + 4, 84 * hpPct, 8);
+      ctx.fillRect(-42, plateY + 4, 52 * hpPct, 8);
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 1;
-      ctx.strokeRect(-42, plateY + 4, 84, 8);
+      ctx.strokeRect(-42, plateY + 4, 52, 8);
+      ctx.font = '800 11px "Be Vietnam Pro", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(Math.max(0, Math.round(p.hp))), 42, plateY + 12, 30);
 
       ctx.font = '800 12.5px "Be Vietnam Pro", sans-serif';
       ctx.textAlign = 'center';
@@ -3333,13 +3399,14 @@
       }
       sub.textContent = `Bản đồ: ${gameState.map.name} • Tổng số lượt: ${gameState.turnCount}`;
 
-      list.innerHTML = gameState.players.map(p => `
+      const ranked = [...gameState.players].sort((a,b) => b.damageDealt - a.damageDealt || b.kills - a.kills || b.hp - a.hp || a.id - b.id);
+      list.innerHTML = ranked.map((p, rank) => `
         <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <img src="${getAvatar(p.avatarId,p.charObj).src}" alt="${htmlSafe(p.name)}" class="w-10 h-10 rounded-lg object-cover border border-slate-600" />
             <div>
               <div class="text-xs font-extrabold ${p.team === 'A' ? 'text-sky-300' : 'text-rose-300'}">
-                [Phe ${p.team}] ${htmlSafe(p.name)} ${p.alive ? '✨' : '💀'}
+                #${rank + 1} · [Phe ${p.team}] ${htmlSafe(p.name)} ${p.alive ? '✨' : '💀'}
               </div>
               <div class="text-[11px] text-slate-300">${p.mobile.icon} ${p.mobile.name} • ${p.control === 'human' ? 'Người chơi' : 'Máy AI'}</div>
             </div>
@@ -3418,7 +3485,9 @@
       document.getElementById('btnStartBattle').addEventListener('click', startMatch);
       document.getElementById('btnRematch').addEventListener('click', startMatch);
 
+      document.getElementById('btnFullscreen').addEventListener('click', gbToggleFullscreen);
       const backToLobby = () => {
+        gbExitFullscreen();
         gameState.running = false;
         document.getElementById('victoryModal').classList.add('hidden');
         document.getElementById('battleScreen').classList.add('hidden');
@@ -3729,6 +3798,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="online.js?v=1.3"></script>
+<script src="online.js?v=1.4"></script>
 </body>
 </html>
