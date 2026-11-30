@@ -1,34 +1,16 @@
-# Gunbound Mini HD Online v1.3 - Mobile HUD & Avatar
+# Gunbound Mini HD Online v1.6
 
-Nang cap tu v1.2 Rules Fixed. Chi thay doi index.html va online.js. Firebase config, Rules va co che phong roomsV12 giu nguyen.
+Nâng cấp từ v1.5: tự do đổi phe trong phòng chờ, kiểm tra cân bằng số người thật + AI khi bắt đầu, danh sách phòng chờ Online. Giữ nguyên hệ thống lượt bắn v1.5.
 
-## Cap nhat GitHub Pages
-1. Luu ban v1.2 de du phong.
-2. Giai nen ZIP va upload **index.html** + **online.js** vao thu muc goc branch main cua repository `johnnyhoang37/gunbound-nhim-cuu`. Commit changes.
-3. Khong can thay Firebase Rules neu ban da Publish ban v1.2-fixed; file JSON trong ZIP chi dung de sao luu. Khong sua firebase-config.js.
-4. Kiem tra GitHub Actions va mo https://johnnyhoang37.github.io/gunbound-nhim-cuu/?v=1.3 sau khi Pages deploy xong. Ctrl+F5 tren may tinh; tren dien thoai tai lai trang/thu tab an danh neu con thay ban cu.
-5. Moi nguoi phai dung v1.3 va tao phong moi. Khong dung lan lon client v1.2 va v1.3 trong cung phong.
+## Cập nhật
+1. Sao lưu v1.5. Firebase Realtime Database > Rules: thay toàn bộ bằng database.rules.json trong ZIP, Publish. Rules cũ được giữ nguyên; v1.6 dùng roomsV16, roomSecretsV16, admissionsV16 và waitingRoomsV16.
+2. Upload index.html và online.js vào root branch main trên GitHub. Không đổi firebase-config.js.
+3. Sau khi Pages deploy thành công, mở https://johnnyhoang37.github.io/gunbound-nhim-cuu/?v=1.6, tải lại trang. Mọi người dùng v1.6, tạo phòng mới.
 
-## Tinh nang
-- Tieu de ngan gon GUNBOUND MINI HD.
-- Online: sau khi tao/vao phong, nhap ten (toi da 20 ky tu Unicode), chon avatar, nhan Luu ten & avatar. Avatar doc lap voi nhan vat va xe. Ten va avatar duoc truyen theo ID va chuoi ngan; khong truyen anh base64 qua Firebase.
-- 19 avatar: 9 cu va 10 moi. Doraemon, Nobita, Shizuka, Son Goku, Vegeta, Krillin (SVG minh hoa don gian); Trang Ti, Suu, Dan, Meo (cat tu anh nguoi dung cung cap). Khong su dung CDN anh ben ngoai. Khong phai anh chinh thuc cua phim. Anh va nhan vat co the co quyen so huu tri tue cua ben thu ba; luu y khi cong khai.
-- Nut An map / Mo map. Che do ngang ngan mac dinh an map; zoom +/- va reset van su dung duoc. Tuy chon rieng tren moi may.
-- Doc: thanh luc rieng nguyen hang, chieu cao 30px, giu 4 nut vat pham va nut ban.
-- Ngang ngan: thanh tren va duoi gon, nut ban/di chuyen van co; camera thay doi ty le de tranh cat qua nhieu theo chieu doc. Bo dem LIFE lon an tren mobile de tiet kiem cho; HP tren xe van hien thi.
-- Offline, chat, mat khau, AI, lam muot, dau lai va chuyen host: giu co che v1.2, khong thay doi giao thuc co ban.
+## Cách dùng
+- Offline: mỗi thẻ nhân vật có chọn Phe A/B và loại điều khiển; có thể xếp lệch tùy ý. Chỉ bắt đầu khi hai đội có số nhân vật hoạt động bằng nhau và mỗi đội ít nhất một người/AI. Ô Tắt không tính.
+- Online: mỗi người chọn phe của mình, không hạn chế số người từng phe khi đang chờ. Chủ phòng có thể đổi phe hoặc bật/tắt các AI. 1vs1 có tối đa 2 vị trí, 2vs2 tối đa 4; không tăng tổng số vị trí. Nút bắt đầu sẽ báo Số người chơi 2 đội chưa cân bằng nếu lệch. Kiểm tra lại roster trong transaction.
+- Danh sách phòng chờ: chỉ gồm phòng v1.6 đang chờ và có chủ phòng kết nối gần đây. Bấm phòng không khóa để vào; phòng khóa điền mã tự động, yêu cầu nhập mật khẩu rồi nhấn Vào phòng. Phòng đầy vẫn hiển thị; kiểm tra lại khi vào. Không đưa mật khẩu/hash vào danh sách. Chủ phòng cập nhật danh sách mỗi 20 giây; phòng mất kết nối đột ngột có thể còn hiển thị khoảng 90 giây (cộng chu kỳ làm mới giao diện). Phòng bắt đầu đấu được xóa khỏi danh sách. Thành viên mất kết nối vẫn giữ vị trí để có thể vào lại như phiên bản trước.
 
-## Kiem thu
-Da kiem tra cu phap Node.js cho script engine va online.js. Chromium chay bang HTML noi bo (CSS utility mo phong, Firebase mock), kiem tra avatar tai du 19 anh, Offline bat dau, HUD doc/ngang, an/mo minimap, gui payload ho so, pack/unpack ten va avatar, va hien thi ten co ky tu HTML an toan trong bang ket qua. Chua kiem thu SDK Firebase that, CSS Tailwind CDN that, host migration hay tran dau tren hai thiet bi that. Can kiem thu lai sau khi deploy.
-
-1. Offline: vao tran, doi huong man hinh va giu/tha nut ban, kiem tra thanh luc, zoom, vat pham.
-2. Online 1vs1: moi may chon ten/avt khac nhau, nhan Luu; kiem tra ca hai man hinh lobby, chat va tran dau hien dung.
-3. Dau lai: ten/avatar va xe giu nguyen. Thu 2vs2, AI, mat khau va chuyen host.
-4. Kiem tra ca man hinh doc va ngang tren dien thoai that. Neu loi, chup man hinh va bao kich thuoc/man hinh dang xoay.
-
-## v1.4 - Fullscreen, HP and damage ranking
-- Offline and Online host: request fullscreen on match entry; guests retry on first trusted interaction if browser blocks automatic entry.
-- F11 button and desktop F11 shortcut (when browser delivers key event). ESC / return to lobby exits game-managed fullscreen. Native browser ESC may first exit fullscreen without leaving battle.
-- Remaining HP shown numerically next to health bar. Ranking sorts damage descending, then kills, remaining HP and slot ID. No changes to winner calculation.
-- Replace index.html and online.js together; Firebase configuration and rules unchanged. All clients should reload and create a new room.
-- Browser fullscreen support varies; iPhone Safari may not support arbitrary-element fullscreen. No live Firebase or physical-device test performed for v1.4.
+## Kiểm thử
+Đã kiểm tra cú pháp Node, 20 tổ hợp phe 1vs1/2vs2, đổi phe sang phe đông, AI bật/tắt và cân bằng, chặn đổi phe trong trận, cấu trúc JSON và ZIP. Chưa kiểm thử Firebase Rules trên máy chủ thật hoặc giao diện/trận đấu nhiều thiết bị. Danh sách phòng là metadata do chủ phòng cập nhật, không phải cơ chế bảo mật tuyệt đối; phòng khóa vẫn dùng xác thực mật khẩu phía Firebase như bản trước.

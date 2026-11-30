@@ -994,6 +994,7 @@
             <span class="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-${teamColor}-500/20 text-${teamColor}-300 border border-${teamColor}-500/40">
               Vị trí #${idx + 1} (Phe ${slot.team})
             </span>
+            <select aria-label="Chọn phe" data-slot="${idx}" data-field="team" class="slot-select bg-slate-800 border border-slate-600 text-xs rounded-lg px-1 py-1 text-white"><option value="A" ${slot.team === 'A' ? 'selected' : ''}>Phe A</option><option value="B" ${slot.team === 'B' ? 'selected' : ''}>Phe B</option></select>
             <select data-slot="${idx}" data-field="control" class="slot-select bg-slate-800 border border-slate-600 text-xs font-extrabold rounded-lg px-2 py-1 text-amber-300 focus:outline-none">
               <option value="human" ${slot.control === 'human' ? 'selected' : ''}>🎮 Người Chơi Thật</option>
               <option value="ai_med" ${slot.control === 'ai_med' ? 'selected' : ''}>🤖 Máy AI (Cấp Vừa)</option>
@@ -1033,6 +1034,7 @@
           const sIdx = parseInt(e.target.getAttribute('data-slot'), 10);
           const field = e.target.getAttribute('data-field');
           lobbySlots[sIdx][field] = e.target.value;
+          document.getElementById('lobbyErrorMsg').classList.add('hidden');
           sfx.playSelect();
           renderLobbySlots();
         });
@@ -1376,10 +1378,10 @@
       const activeB = lobbySlots.filter(s => s.team === 'B' && s.control !== 'off');
       const errEl = document.getElementById('lobbyErrorMsg');
 
-      if (activeA.length === 0 || activeB.length === 0) {
-        errEl.textContent = '⚠️ Mỗi phe (Phe A và Phe B) phải có ít nhất 1 nhân vật tham gia!';
+      if (activeA.length === 0 || activeA.length !== activeB.length) {
+        errEl.textContent = '⚠️ Số người chơi 2 đội chưa cân bằng.';
         errEl.classList.remove('hidden');
-        return;
+        return false;
       }
       errEl.classList.add('hidden');
 
@@ -1420,7 +1422,7 @@
           maxHp: mobObj.hp,
           fuel: mobObj.fuel,
           maxFuel: mobObj.fuel,
-          delay: sIdx * 10,
+          delay: 0,
           selectedShot: '1',
           ssCooldown: 0,
           lastPower: 55,
@@ -1437,6 +1439,8 @@
         });
       });
 
+      gameState.openingTeam = Math.random() < 0.5 ? 'A' : 'B';
+      gameState.openingPending = gbOpeningOrder(gameState.players, gameState.openingTeam);
       gameState.weatherQueue = [0, 1, 2, 3, 4];
       gameState.weatherIndex = 0;
       gameState.turnCount = 1;
@@ -1495,6 +1499,36 @@
       return false;
     }
 
+    // Each living player gets exactly one opening opportunity, alternating teams.
+    function gbOpeningOrder(players, firstTeam) {
+      const a = players.filter(p => p.alive && p.team === firstTeam).sort((x,y)=>x.id-y.id);
+      const b = players.filter(p => p.alive && p.team !== firstTeam).sort((x,y)=>x.id-y.id);
+      const order = [];
+      while (a.length || b.length) {
+        if (a.length) order.push(a.shift().id);
+        if (b.length) order.push(b.shift().id);
+      }
+      return order;
+    }
+    function gbNextPlayer(state) {
+      const alive = state.players.filter(p=>p.alive);
+      const pending = state.openingPending || [];
+      while (pending.length) {
+        const id = pending.shift();
+        const p = alive.find(q=>q.id===id);
+        if (p) return p; // Preserve the actual shot delay until everyone has opened.
+      }
+      alive.sort((a,b)=>a.delay-b.delay || a.id-b.id);
+      const next = alive[0];
+      if (next) { const base = next.delay; alive.forEach(p=>p.delay=Math.max(0,Math.round(p.delay-base))); }
+      return next;
+    }
+    function gbOpeningBanner(state, player) {
+      const ids = [player.id, ...(state.openingPending || [])];
+      const teams = ids.map(id=>state.players.find(p=>p.id===id)?.team).filter(Boolean);
+      return `🎲 Bốc thăm: Phe ${state.openingTeam} bắn trước! ${teams.join(' → ')} • ${player.name} tới lượt`;
+    }
+
     function beginNextTurn(isFirstTurn = false) {
       if (checkWinCondition()) return;
 
@@ -1527,14 +1561,8 @@
         }
       }
 
-      const alivePlayers = gameState.players.filter(p => p.alive);
-      alivePlayers.sort((a, b) => a.delay - b.delay || a.id - b.id);
-      const nextPlayer = alivePlayers[0];
-
-      const baseDelay = nextPlayer.delay;
-      alivePlayers.forEach(p => {
-        p.delay = Math.max(0, Math.round(p.delay - baseDelay));
-      });
+      const nextPlayer = gbNextPlayer(gameState);
+      if (!nextPlayer) return;
 
       gameState.activePlayerId = nextPlayer.id;
       nextPlayer.fuel = nextPlayer.maxFuel;
@@ -1587,7 +1615,9 @@
       }
 
       updateBattleHUD();
-      if (gameState.shieldOrb && gameState.shieldOrb.active) {
+      if (isFirstTurn) {
+        showTurnBanner(gbOpeningBanner(gameState, nextPlayer));
+      } else if (gameState.shieldOrb && gameState.shieldOrb.active) {
         showTurnBanner(`🛡️ Lượt của ${nextPlayer.name}: Bắn chạm VÒNG BẢO VỆ giữa trời để nhận khiên miễn nhiễm!`, 'SHIELD ORB!');
       } else {
         showTurnBanner(`${nextPlayer.name} (${nextPlayer.mobile.name}) tới lượt! (Vòng Bảo Vệ: ${nextPlayer.shotsSinceOrb}/3 lượt)`);
@@ -2583,7 +2613,7 @@
       const hudScale = compactHUD ? 0.72 : 1;
       ctx.save(); ctx.scale(hudScale,hudScale);
       drawGunboundWindGauge(ctx, vp.cssW / (2*hudScale), 45);
-      const queueY = Math.max(4, vp.cssH / hudScale - (gameState.players.filter(p => p.alive).length * 28 + 10));
+      const queueY = Math.max(4, vp.cssH / hudScale - (gameState.players.filter(p => p.alive).length * 28 + 34));
       drawGunboundTurnQueue(ctx, 8, queueY);
       ctx.restore();
 
@@ -2959,13 +2989,24 @@
 
     function drawGunboundTurnQueue(ctx, x, y) {
       const alive = gameState.players.filter(p => p.alive).slice();
-      alive.sort((a, b) => a.delay - b.delay || a.id - b.id);
+      const upcoming = [gameState.activePlayerId, ...(gameState.openingPending || [])];
+      const rank = p => {const i = upcoming.indexOf(p.id); return i < 0 ? Infinity : i;};
+      alive.sort((a,b)=>rank(a)-rank(b) || a.delay-b.delay || a.id-b.id);
 
       ctx.save();
       ctx.translate(x, y);
 
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 200, 21, 5);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 13px "Be Vietnam Pro", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Thứ tự lượt bắn:', 8, 15);
+
       alive.forEach((p, idx) => {
-        const rowY = idx * 27;
+        const rowY = 24 + idx * 27;
         const isCurrent = p.id === gameState.activePlayerId;
 
         ctx.fillStyle = isCurrent ? '#facc15' : '#1e293b';
@@ -3330,7 +3371,7 @@
 
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-42, plateY + 4, 52, 8);
-      ctx.fillStyle = hpPct > 0.4 ? '#22c55e' : (hpPct > 0.2 ? '#f59e0b' : '#ef4444');
+      ctx.fillStyle = p.team === 'B' ? '#ef4444' : '#22c55e';
       ctx.fillRect(-42, plateY + 4, 52 * hpPct, 8);
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 1;
@@ -3798,6 +3839,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="online.js?v=1.4"></script>
+<script src="online.js?v=1.6"></script>
 </body>
 </html>
