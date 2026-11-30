@@ -209,7 +209,7 @@
         </div>
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-lg sm:text-2xl font-black tracking-tight text-amber-300">GUNBOUND MINI HD <small class="gb-version">v1.7</small></h1>
+            <h1 class="text-lg sm:text-2xl font-black tracking-tight text-amber-300">GUNBOUND MINI HD <small class="gb-version">v1.8</small></h1>
           </div>
         </div>
       </div>
@@ -1440,8 +1440,8 @@
       gameState.map = mapObj;
       buildMapTerrain(mapObj.id);
 
-      const spawnXA = [230, 410];
-      const spawnXB = [990, 1170];
+      const spawnXA = activeA.length===3?[150,330,510]:[230,410];
+      const spawnXB = activeB.length===3?[890,1070,1250]:[990,1170];
       let idxA = 0;
       let idxB = 0;
 
@@ -1480,6 +1480,7 @@
           items: { dual: true, teleport: true, heal: true, wind: true },
           activeBuff: null,
           shotsSinceOrb: 0,
+          totalShots: 0,
           hasShield: false,
           shieldHitThisTurn: false,
           speechBubble: charObj.quotes[0],
@@ -1501,6 +1502,9 @@
       gameState.lightningBolts = [];
       gameState.thorLaser = null;
       gameState.shieldOrb = null;
+      gameState.healthOrbs = [];
+      gameState.healthEvent = null;
+      gbResetEmoteHint();
       gameState.clouds = Array.from({ length: 9 }, () => ({
         x: Math.random() * WORLD_W,
         y: 55 + Math.random() * 140,
@@ -1686,6 +1690,7 @@
       }
     }
 
+    function gbHealthNotice(text,id){gameState.healthEvent={text,id};showTurnBanner(text);}
     function showTurnBanner(text, ledText = null) {
       const overlay = document.getElementById('turnBannerOverlay');
       const txtEl = document.getElementById('turnBannerText');
@@ -1930,6 +1935,15 @@
         shooter.shotsSinceOrb = (shooter.shotsSinceOrb || 0) + 1;
       }
 
+      shooter.totalShots = (shooter.totalShots || 0) + 1;
+      if(shooter.totalShots % 10 === 0){
+        const x=WORLD_W/2, baseY=Math.max(75,Math.max(175,Math.min(285,getTerrainY(x)-195))-100);
+        const orbs=gameState.healthOrbs ||= [];
+        // Unclaimed rewards stack at the center; each impact collects only one.
+        const y=orbs[0]?.y??baseY;const orb={id:shooter.id+':'+shooter.totalShots,x,y,baseY:y,radius:24};
+        orbs.push(orb);
+        gbHealthNotice('❤️ Bình máu +200 HP xuất hiện giữa bản đồ!', 'spawn:'+orb.id);
+      }
       spawnShotProjectiles(shooter, powerPct, shotType, false);
 
       if (shooter.activeBuff === 'dual') {
@@ -2448,6 +2462,18 @@
             }
           }
 
+          for(const orb of (gameState.healthOrbs||[]).slice()){
+            if(pr.healthCollected||pr.shotType==='TELEPORT'||Math.hypot(pr.x-orb.x,pr.y-orb.y)>orb.radius+12)continue;
+            const shooter=gameState.players.find(p=>p.id===pr.shooterId&&p.alive);
+            if(!shooter||shooter.hp>=shooter.maxHp)continue;
+            const heal=Math.min(200,shooter.maxHp-shooter.hp);shooter.hp+=heal;pr.healthCollected=true;
+            gameState.healthOrbs=gameState.healthOrbs.filter(o=>o.id!==orb.id);
+            spawnExplosionParticles(orb.x,orb.y,'#fb7185',24);
+            addFloatingText(shooter.x,shooter.y-60,'+'+heal+' HP','#fb7185');
+            gbHealthNotice('❤️ '+shooter.name+' nhận +'+heal+' HP!', 'heal:'+orb.id);
+            updateBattleHUD();
+            break;
+          }
           let hitUnit = null;
           if (pr.age > 8) {
             for (const pl of gameState.players) {
@@ -2593,6 +2619,7 @@
       });
 
       drawThorSatellite(ctx, gameState.thorX, 82);
+      for(const orb of (gameState.healthOrbs||[]).slice(0,1)){ctx.save();ctx.translate(orb.x,orb.y);ctx.fillStyle='#be123c';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,orb.radius,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(-4,-13,8,26);ctx.fillRect(-13,-4,26,8);ctx.font='900 13px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#111827';ctx.lineWidth=4;const label='+200 HP'+(gameState.healthOrbs.length>1?' ×'+gameState.healthOrbs.length:'');ctx.strokeText(label,0,-32);ctx.fillText(label,0,-32);ctx.restore();}
       if (gameState.shieldOrb && gameState.shieldOrb.active) {
         drawShieldOrbItem(ctx, gameState.shieldOrb);
       }
@@ -3118,10 +3145,8 @@
         ctx.textAlign = 'center';
         ctx.fillText(String(idx), 11, rowY + 15.5);
 
-        ctx.fillStyle = isCurrent
-          ? 'rgba(21, 128, 61, 0.94)'
-          : (p.team === 'A' ? 'rgba(3, 105, 161, 0.92)' : 'rgba(190, 18, 60, 0.92)');
-        ctx.strokeStyle = isCurrent ? '#4ade80' : '#090d16';
+        ctx.fillStyle = p.team === 'A' ? 'rgba(3, 105, 161, 0.92)' : 'rgba(190, 18, 60, 0.92)';
+        ctx.strokeStyle = isCurrent ? '#facc15' : '#090d16';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(26, rowY, 174, 23, 6);
@@ -3767,6 +3792,7 @@
         if (!p || p.control !== 'human' || gameState.phase !== 'AIM') return;
         if (key === 'SS' && p.ssCooldown > 0) return;
         p.selectedShot = key;
+        if(key==='SS') showTurnBanner('Chọn đạn siêu cấp sẽ làm chậm lượt bắn tiếp theo');
         sfx.playSelect();
         updateBattleHUD();
       };
@@ -3920,6 +3946,8 @@
     let gbSendEmote=(id,emoji)=>{gbLocalEmotes[id]={emoji,at:Date.now()};};
     let gbGetEmote=id=>{const e=gbLocalEmotes[id];return e&&Date.now()-e.at<3000?e.emoji:null;};
     function gbCloseEmotes(){gbEmoteTarget=null;const el=document.getElementById('gbEmotePicker');if(el)el.hidden=true;}
+    let gbHintUntil=0,gbHintDone=false;
+    function gbResetEmoteHint(){gbHintUntil=0;gbHintDone=false;const h=document.getElementById('gbEmoteHint');if(h)h.hidden=true;}
     function gbSyncEmoteUI(){
       const av=document.getElementById('hudActiveAvatar'), own=document.getElementById('gbOwnEmote');if(!own)return;
       const p=gbBattleVisible()&&gameState.running&&gameState.phase!=='GAME_OVER'&&!gbIntroPhase()?gbEmoteOwner():null;
@@ -3927,11 +3955,14 @@
       av.classList.toggle('gb-emote-enabled',onActive);av.tabIndex=onActive?0:-1;av.setAttribute('aria-label',onActive?'Gửi biểu cảm':'Avatar người đang tới lượt');
       own.hidden=!p||onActive;
       if(p&&!onActive){const img=own.querySelector('img'),src=getAvatar(p.avatarId,p.charObj).src;if(img.getAttribute('src')!==src)img.src=src;}
+      const hint=document.getElementById('gbEmoteHint');
+      if(hint){if(p&&!gbHintDone){if(!gbHintUntil)gbHintUntil=Date.now()+30000;if(Date.now()>=gbHintUntil)gbHintDone=true;}hint.hidden=!p||gbHintDone;if(!hint.hidden){const r=(onActive?av:own).getBoundingClientRect();hint.style.left=Math.max(4,Math.min(r.left,innerWidth-hint.offsetWidth-4))+'px';hint.style.top=Math.max(4,r.top-hint.offsetHeight-6)+'px';}}
       if(!p||gbEmoteTarget!==null&&gbEmoteTarget!==p.id)gbCloseEmotes();
     }
     function gbSetupEmotes(){
       const av=document.getElementById('hudActiveAvatar');av.setAttribute('role','button');
       const own=document.createElement('button');own.id='gbOwnEmote';own.type='button';own.hidden=true;own.title='Gửi biểu cảm của bạn';own.innerHTML='<img alt="Avatar của bạn"><span>😊</span>';av.after(own);
+      const hint=document.createElement('div');hint.id='gbEmoteHint';hint.hidden=true;hint.style.cssText='position:fixed;z-index:9999;max-width:min(280px,90vw);background:#172554;color:white;border:1px solid #facc15;border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px #0008';hint.innerHTML='Chạm vào avatar để thể hiện cảm xúc <button type="button" aria-label="Ẩn hướng dẫn" style="color:#facc15;padding:4px">✕</button>';hint.querySelector('button').onclick=()=>{gbHintDone=true;hint.hidden=true;};document.body.append(hint);
       const picker=document.createElement('div');picker.id='gbEmotePicker';picker.hidden=true;picker.setAttribute('aria-label','Chọn biểu cảm');document.body.append(picker);
       function open(anchor){const p=gbEmoteOwner();if(!p||!gameState.running||gbIntroPhase()||gameState.phase==='GAME_OVER'||!gbBattleVisible())return;if(anchor===av&&p.id!==gameState.activePlayerId)return;if(!picker.hidden){gbCloseEmotes();return;}gbEmoteTarget=p.id;picker.hidden=false;const r=anchor.getBoundingClientRect();picker.style.left=Math.max(6,Math.min(r.left,innerWidth-picker.offsetWidth-6))+'px';picker.style.top=Math.max(6,r.top-picker.offsetHeight-8)+'px';}
       for(const emoji of GB_EMOJIS){const b=document.createElement('button');b.type='button';b.textContent=emoji;b.addEventListener('click',()=>{const p=gbEmoteOwner();if(p&&p.id===gbEmoteTarget&&gbBattleVisible()&&gameState.running&&gameState.phase!=='GAME_OVER')gbSendEmote(p.id,emoji);gbCloseEmotes();});picker.append(b);}
