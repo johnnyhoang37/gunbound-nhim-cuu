@@ -159,6 +159,29 @@
     }
 
   </style>
+
+<style id="gb162styles">
+#teamASlots,#teamBSlots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;min-width:0}
+#teamASlots>* ,#teamBSlots>*{min-width:0;max-width:100%}
+.gb-slot-heading{display:grid;grid-template-columns:minmax(68px,.65fr) minmax(0,1.35fr);gap:7px;align-items:center;min-width:0}
+.gb-slot-label{grid-column:1/-1;justify-self:start;white-space:nowrap;max-width:100%;font-size:12px;line-height:1.4}
+.gb-slot-heading select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-overflow:ellipsis;font-size:12px}
+#teamASlots .slot-select,#teamBSlots .slot-select{min-width:0;max-width:100%}
+#gbIntroOverlay[hidden]{display:none!important}
+#gbIntroOverlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:12px;pointer-events:none;background:rgba(3,8,23,.66)}
+.gb-intro-card{box-sizing:border-box;width:min(90vw,760px);max-height:90vh;max-height:90dvh;padding:clamp(12px,3vw,32px);border:3px solid #facc15;border-radius:24px;background:linear-gradient(145deg,#0b1634,#182d52);box-shadow:0 0 55px #facc1555;text-align:center;color:#fff;overflow:hidden}
+#gbIntroTitle{font-weight:900;font-size:clamp(15px,3vw,30px);color:#fde68a;letter-spacing:.05em}
+#gbIntroMain{font-weight:1000;font-size:clamp(72px,17vmin,150px);line-height:1.15;color:#facc15;text-shadow:0 4px 0 #0008;margin:8px 0;overflow-wrap:normal}
+#gbIntroOverlay[data-team=A] #gbIntroMain,#gbIntroOverlay[data-team=B] #gbIntroMain{font-size:clamp(30px,6.5vw,78px)}
+#gbIntroOverlay[data-team=A] #gbIntroMain{color:#7dd3fc}
+#gbIntroOverlay[data-team=B] #gbIntroMain{color:#fda4af}
+#gbIntroSub{font-weight:800;font-size:clamp(16px,3vw,32px)}
+.gb-intro-track{height:8px;background:#ffffff25;border-radius:8px;overflow:hidden;margin-top:15px}
+#gbIntroProgress{height:100%;background:#facc15;transition:width .12s linear}
+.gb-intro-pop{animation:gbIntroPop .38s ease-out both}@keyframes gbIntroPop{from{transform:scale(.65);opacity:.25}to{transform:scale(1);opacity:1}}
+@media(orientation:landscape) and (max-height:500px){.gb-intro-card{padding:10px 18px}#gbIntroMain{font-size:clamp(48px,22vh,100px);margin:3px 0}#gbIntroOverlay[data-team=A] #gbIntroMain,#gbIntroOverlay[data-team=B] #gbIntroMain{font-size:clamp(25px,10vh,55px)}#gbIntroTitle,#gbIntroSub{font-size:clamp(14px,5vh,23px)}.gb-intro-track{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.gb-intro-pop{animation:none}#gbIntroProgress{transition:none}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
 
@@ -216,7 +239,7 @@
             <span class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
             <h2 class="font-black text-sm sm:text-base text-sky-300 uppercase tracking-wide">PHE A - ĐỘI XANH (BÊN TRÁI)</h2>
           </div>
-          <span class="text-xs text-slate-300 font-bold">Tối đa 2 tay súng</span>
+          <span class="text-xs text-slate-300 font-bold">Cân bằng khi bắt đầu</span>
         </div>
         <div id="teamASlots" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
@@ -228,7 +251,7 @@
             <span class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
             <h2 class="font-black text-sm sm:text-base text-rose-300 uppercase tracking-wide">PHE B - ĐỘI ĐỎ (BÊN PHẢI)</h2>
           </div>
-          <span class="text-xs text-slate-300 font-bold">Tối đa 2 tay súng</span>
+          <span class="text-xs text-slate-300 font-bold">Cân bằng khi bắt đầu</span>
         </div>
         <div id="teamBSlots" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
@@ -346,6 +369,14 @@
         </div>
       </div>
 
+      <div id="gbIntroOverlay" hidden role="status" aria-live="polite">
+        <div class="gb-intro-card">
+          <div id="gbIntroTitle"></div>
+          <div id="gbIntroMain"></div>
+          <div id="gbIntroSub"></div>
+          <div class="gb-intro-track"><div id="gbIntroProgress"></div></div>
+        </div>
+      </div>
       <!-- Floating Turn Notification / Event Toast -->
       <div id="turnBannerOverlay" class="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 transition-opacity duration-300 opacity-0">
         <div id="turnBannerBox" class="px-4 py-1.5 rounded-full bg-slate-950/95 border-2 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.5)] text-amber-300 font-extrabold text-xs sm:text-sm tracking-wide flex items-center gap-2">
@@ -975,7 +1006,7 @@
         const teamColor = slot.team === 'A' ? 'sky' : 'rose';
 
         const card = document.createElement('div');
-        card.className = `rounded-xl p-3 border transition flex flex-col gap-2.5 ${
+        card.className = `gb-lobby-slot rounded-xl p-3 border transition flex flex-col gap-2.5 ${
           isOff
             ? 'bg-slate-950/50 border-slate-800 opacity-60'
             : `bg-slate-950 border-${teamColor}-500/60 shadow-md`
@@ -990,8 +1021,8 @@
         ).join('');
 
         card.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-${teamColor}-500/20 text-${teamColor}-300 border border-${teamColor}-500/40">
+          <div class="gb-slot-heading">
+            <span class="gb-slot-label text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-${teamColor}-500/20 text-${teamColor}-300 border border-${teamColor}-500/40">
               Vị trí #${idx + 1} (Phe ${slot.team})
             </span>
             <select aria-label="Chọn phe" data-slot="${idx}" data-field="team" class="slot-select bg-slate-800 border border-slate-600 text-xs rounded-lg px-1 py-1 text-white"><option value="A" ${slot.team === 'A' ? 'selected' : ''}>Phe A</option><option value="B" ${slot.team === 'B' ? 'selected' : ''}>Phe B</option></select>
@@ -1439,8 +1470,9 @@
         });
       });
 
-      gameState.openingTeam = Math.random() < 0.5 ? 'A' : 'B';
-      gameState.openingPending = gbOpeningOrder(gameState.players, gameState.openingTeam);
+      gameState.openingTeam = null;
+      gameState.openingPending = [];
+      gameState.activePlayerId = null;
       gameState.weatherQueue = [0, 1, 2, 3, 4];
       gameState.weatherIndex = 0;
       gameState.turnCount = 1;
@@ -1478,7 +1510,12 @@
       syncZoomUI();
 
       gameState.running = true;
-      beginNextTurn(true);
+      gameState.phase = 'INTRO_COUNTDOWN';
+      gameState.introRemaining = 5000;
+      gameState.turnTimer = 25;
+      gameState.keys = {left:false,right:false,up:false,down:false,space:false};
+      gbResetIntroClock();
+      gbRenderIntro();
     }
 
     // =========================================================================
@@ -2141,8 +2178,50 @@
     // =========================================================================
     // 9. MAIN GAME UPDATE LOOP (WITH 5s "TING TING" COUNTDOWN & CAMERA SMOOTHING)
     // =========================================================================
+    let gbIntroTick = null;
+    function gbResetIntroClock(){ gbIntroTick = null; }
+    function gbIntroPhase(){return gameState.phase === 'INTRO_COUNTDOWN' || gameState.phase === 'INTRO_RESULT';}
+    function gbAdvanceIntro(now = performance.now()) {
+      if (!gbIntroPhase()) {gbResetIntroClock();return false;}
+      const elapsed = gbIntroTick === null ? 0 : Math.max(0, now-gbIntroTick);
+      gbIntroTick = now;
+      gameState.introRemaining = Math.max(0, gameState.introRemaining-elapsed);
+      if (gameState.introRemaining === 0) {
+        if (gameState.phase === 'INTRO_COUNTDOWN') {
+          gameState.openingTeam = Math.random() < 0.5 ? 'A' : 'B';
+          gameState.openingPending = gbOpeningOrder(gameState.players, gameState.openingTeam);
+          gameState.phase = 'INTRO_RESULT';
+          gameState.introRemaining = 3000;
+        } else {
+          gbResetIntroClock();
+          gameState.keys = {left:false,right:false,up:false,down:false,space:false};
+          beginNextTurn(true);
+        }
+      }
+      return true;
+    }
+    function gbRenderIntro(){
+      const overlay = document.getElementById('gbIntroOverlay');
+      const visible = gameState.running && gbBattleVisible() && gbIntroPhase();
+      overlay.hidden = !visible;
+      if (!visible) {overlay.dataset.key='';return;}
+      const result = gameState.phase === 'INTRO_RESULT';
+      const team = gameState.openingTeam;
+      const key = result ? 'result-'+team : 'count-'+Math.max(1,Math.ceil(gameState.introRemaining/1000));
+      if (overlay.dataset.key !== key) {
+        overlay.dataset.key = key;
+        overlay.dataset.team = result ? team : '';
+        document.getElementById('gbIntroTitle').textContent = result ? 'KẾT QUẢ BỐC THĂM' : 'TRẬN ĐẤU SẮP BẮT ĐẦU';
+        document.getElementById('gbIntroMain').textContent = result ? 'PHE '+team+' BẮN TRƯỚC!' : key.slice(6);
+        document.getElementById('gbIntroSub').textContent = result ? gameState.openingPending.map(id=>gameState.players.find(p=>p.id===id)?.team).filter(Boolean).join('  →  ') : 'Chuẩn bị bốc thăm phe bắn trước';
+        const main = document.getElementById('gbIntroMain');
+        main.classList.remove('gb-intro-pop'); void main.offsetWidth; main.classList.add('gb-intro-pop');
+      }
+      document.getElementById('gbIntroProgress').style.width = (100*Math.max(0,Math.min(1,gameState.introRemaining/(result?3000:5000))))+'%';
+    }
     function updateGame() {
       if (!gameState.running || gameState.phase === 'GAME_OVER') return;
+      if (gbAdvanceIntro()) return;
 
       if (!camera.isDragging) {
         camera.x += (camera.targetX - camera.x) * 0.14;
@@ -2988,6 +3067,7 @@
     }
 
     function drawGunboundTurnQueue(ctx, x, y) {
+      if (gbIntroPhase()) return;
       const alive = gameState.players.filter(p => p.alive).slice();
       const upcoming = [gameState.activePlayerId, ...(gameState.openingPending || [])];
       const rank = p => {const i = upcoming.indexOf(p.id); return i < 0 ? Infinity : i;};
@@ -3819,6 +3899,7 @@
     function masterLoop() {
       try {
         updateGame();
+        gbRenderIntro();
         drawGame();
       } catch (err) {
         console.error("Game loop error:", err);
@@ -3839,6 +3920,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="online.js?v=1.6"></script>
+<script src="online.js?v=1.6.2"></script>
 </body>
 </html>
